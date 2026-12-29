@@ -8,14 +8,15 @@ export function buildLiquidGlassScript() {
     var W = window;
     try { if (W.__workbuddyLiquidGlass && W.__workbuddyLiquidGlass.destroy) W.__workbuddyLiquidGlass.destroy(); } catch (e) {}
     var NS = "http://www.w3.org/2000/svg";
-    // 可调参数：inputShift/sidebarShift/panelShift 最大折射位移(px)、dispersion 色散强度(0~0.3)、ior 折射率、bezel 带宽(px)
-    var P = { bezel: 24, inputShift: 12, sidebarShift: 12, panelShift: 12, dispersion: 0.13, ior: 1.62 };
+    // 可调参数：inputShift/sidebarShift/panelShift/sysShift 最大折射位移(px)、dispersion 色散强度(0~0.3)、ior 折射率、bezel 带宽(px)
+    var P = { bezel: 24, inputShift: 12, sidebarShift: 12, panelShift: 12, sysShift: 12, dispersion: 0.13, ior: 1.62 };
     try {
       var saved = JSON.parse(localStorage.getItem("workbuddySkinLiquid") || "null");
       if (saved && typeof saved === "object") {
         if (typeof saved.inputShift === "number") P.inputShift = saved.inputShift;
         if (typeof saved.sidebarShift === "number") P.sidebarShift = saved.sidebarShift;
         if (typeof saved.panelShift === "number") P.panelShift = saved.panelShift;
+        if (typeof saved.sysShift === "number") P.sysShift = saved.sysShift;
         if (typeof saved.dispersion === "number") P.dispersion = saved.dispersion;
       }
     } catch (e) {}
@@ -25,7 +26,8 @@ export function buildLiquidGlassScript() {
       { key: "input", sel: ".cr-input-container", minW: 40, minH: 24, radius: 24, bezel: 54, gain: 1.0, shiftKey: "inputShift" },
       { key: "sidebar", sel: "[data-view-id=sidebar]", minW: 80, minH: 120, radius: 20, bezel: 46, gain: 0.85, shiftKey: "sidebarShift" },
       { key: "panel", sel: "#workbuddy-skin-menu > div", minW: 80, minH: 60, radius: 16, bezel: 34, gain: 0.50, shiftKey: "panelShift" },
-      { key: "popover", sel: ".user-menu-popover", minW: 160, minH: 120, radius: 16, bezel: 34, gain: 0.50, shiftKey: "panelShift" }
+      { key: "popover", sel: ".user-menu-popover", minW: 160, minH: 120, radius: 16, bezel: 34, gain: 0.50, shiftKey: "panelShift" },
+      { key: "sys", sel: ".automation-main-page, .home-layout-page-pc, .expert-center-page, .notifications-panel, .settings-modal", minW: 260, minH: 200, radius: 16, bezel: 44, gain: 0.75, shiftKey: "sysShift" }
     ];
     var state = { items: [], svg: null, defs: null, seq: 0, timer: 0, settle: 0, ro: null, mo: null, tick: 0, rebuild: 0 };
 
@@ -256,13 +258,14 @@ export function buildLiquidGlassScript() {
       getParams: function () { return { inputShift: P.inputShift, sidebarShift: P.sidebarShift, panelShift: P.panelShift, dispersion: P.dispersion, ior: P.ior }; },
       setParams: function (p) {
         if (!p) return;
-        if (typeof p.shift === "number") { P.inputShift = p.shift; P.sidebarShift = p.shift; P.panelShift = p.shift; }
+        if (typeof p.shift === "number") { P.inputShift = p.shift; P.sidebarShift = p.shift; P.panelShift = p.shift; P.sysShift = p.shift; }
         if (typeof p.inputShift === "number") P.inputShift = p.inputShift;
         if (typeof p.sidebarShift === "number") P.sidebarShift = p.sidebarShift;
         if (typeof p.panelShift === "number") P.panelShift = p.panelShift;
+        if (typeof p.sysShift === "number") P.sysShift = p.sysShift;
         if (typeof p.dispersion === "number") P.dispersion = p.dispersion;
         if (typeof p.ior === "number") P.ior = Math.max(1.05, Math.min(2.2, p.ior));
-        try { localStorage.setItem("workbuddySkinLiquid", JSON.stringify({ inputShift: P.inputShift, sidebarShift: P.sidebarShift, panelShift: P.panelShift, dispersion: P.dispersion, ior: P.ior })); } catch (e) {}
+        try { localStorage.setItem("workbuddySkinLiquid", JSON.stringify({ inputShift: P.inputShift, sidebarShift: P.sidebarShift, panelShift: P.panelShift, sysShift: P.sysShift, dispersion: P.dispersion, ior: P.ior })); } catch (e) {}
         if (state.rebuild) clearTimeout(state.rebuild);
         state.rebuild = setTimeout(function () {
           state.rebuild = 0;

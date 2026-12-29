@@ -273,6 +273,87 @@ body[data-application-name=workbuddy] {
   -webkit-backdrop-filter: var(--wb-lg-refract, none) blur(var(--wb-panel-blur, 0px)) saturate(135%) contrast(1.01) !important;
 }
 
+/* 系统画面：定时任务 / 资料库 / 专家·技能·连接器 / 消息中心 / 设置面板，同款薄玻璃 */
+.automation-main-page,
+.home-layout-page-pc,
+.home-sidebar-pc.knowledge-sidebar-pc,
+.expert-center-page,
+.notifications-panel {
+  background-color: color-mix(in srgb, var(--wb-surface) var(--wb-sys-alpha, 0%), transparent) !important;
+  background-image:
+    var(--wb-lg-spec, none),
+    radial-gradient(120% 34% at 6% 0%, rgba(255,255,255,.025) 0%, rgba(255,255,255,.006) 42%, rgba(255,255,255,0) 72%),
+    linear-gradient(160deg, rgba(255,255,255,.02) 0%, rgba(255,255,255,.005) 34%, rgba(255,255,255,0) 64%, rgba(255,255,255,.01) 100%) !important;
+  background-size: 100% 100%, 100% 100%, 100% 100% !important;
+  background-repeat: no-repeat !important;
+  border-radius: 16px !important;
+  backdrop-filter: blur(var(--wb-sys-blur, 0px)) saturate(135%) contrast(1.01) !important;
+  -webkit-backdrop-filter: blur(var(--wb-sys-blur, 0px)) saturate(135%) contrast(1.01) !important;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255,255,255,.035),
+    inset 0 -1px 0 0 rgba(255,255,255,.012),
+    0 16px 40px -20px rgba(0,0,0,.30) !important;
+}
+[data-wb-lg] .automation-main-page,
+[data-wb-lg] .home-layout-page-pc,
+[data-wb-lg] .expert-center-page,
+[data-wb-lg] .notifications-panel {
+  clip-path: inset(0 round 16px) !important;
+  backdrop-filter: var(--wb-lg-refract, none) blur(var(--wb-sys-blur, 0px)) saturate(135%) contrast(1.01) !important;
+  -webkit-backdrop-filter: var(--wb-lg-refract, none) blur(var(--wb-sys-blur, 0px)) saturate(135%) contrast(1.01) !important;
+}
+/* 系统画面内的卡片：随系统画面透明度微调，保留层次又能透出壁纸 */
+.automation-main-page [class*="card"],
+.home-layout-page-pc [class*="card"],
+.expert-center-page [class*="card"],
+.notifications-panel [class*="card"] {
+  background-color: color-mix(in srgb, var(--wb-surface) calc(var(--wb-sys-alpha, 0%) + 12%), transparent) !important;
+  border-color: rgba(255,255,255,.035) !important;
+}
+
+/* 设置窗口（独立渲染进程，body 为 settings-window）：同款系统画面玻璃 */
+html:has(body.settings-window) {
+  --wb-surface: ${colors.surface};
+  --wb-text: ${colors.text};
+  --wb-accent: ${colors.accent};
+  --wb-secondary: ${colors.secondary};
+  background: transparent !important;
+}
+body.settings-window {
+  --wb-surface: ${colors.surface};
+  --wb-text: ${colors.text};
+  --wb-accent: ${colors.accent};
+  --wb-secondary: ${colors.secondary};
+}
+body.settings-window .settings-window-root,
+body.settings-window .settings-modal__content,
+body.settings-window .settings-modal__sidebar,
+body.settings-window .settings-navigation {
+  background: transparent !important;
+  background-image: none !important;
+}
+body.settings-window .settings-modal {
+  background-color: color-mix(in srgb, var(--wb-surface) var(--wb-sys-alpha, 0%), transparent) !important;
+  background-image:
+    var(--wb-lg-spec, none),
+    radial-gradient(120% 34% at 6% 0%, rgba(255,255,255,.025) 0%, rgba(255,255,255,.006) 42%, rgba(255,255,255,0) 72%),
+    linear-gradient(160deg, rgba(255,255,255,.02) 0%, rgba(255,255,255,.005) 34%, rgba(255,255,255,0) 64%, rgba(255,255,255,.01) 100%) !important;
+  background-size: 100% 100%, 100% 100%, 100% 100% !important;
+  background-repeat: no-repeat !important;
+  border-radius: 16px !important;
+  backdrop-filter: var(--wb-lg-refract, none) blur(var(--wb-sys-blur, 0px)) saturate(135%) contrast(1.01) !important;
+  -webkit-backdrop-filter: var(--wb-lg-refract, none) blur(var(--wb-sys-blur, 0px)) saturate(135%) contrast(1.01) !important;
+  box-shadow: inset 0 1px 0 0 rgba(255,255,255,.035), 0 16px 40px -20px rgba(0,0,0,.30) !important;
+}
+[data-wb-lg] body.settings-window .settings-modal {
+  clip-path: inset(0 round 16px) !important;
+}
+body.settings-window .general-settings-panel__group-card,
+body.settings-window .wb-storage__card {
+  background-color: color-mix(in srgb, var(--wb-surface) calc(var(--wb-sys-alpha, 0%) + 12%), transparent) !important;
+  border-color: rgba(255,255,255,.035) !important;
+}
+
 /* 聊天内容延伸到输入框背后：从输入框上沿开始渐隐，到输入框中线前已淡到看不清；
    文字、背景都进入输入框的 backdrop，边缘由 feDisplacementMap 做 iOS 式透镜弯折 */
 [data-wb-lg] .conversation-timeline {

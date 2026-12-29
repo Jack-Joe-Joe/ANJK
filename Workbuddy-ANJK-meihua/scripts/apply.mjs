@@ -1,5 +1,5 @@
 // Workbuddy-ANJK-meihua — WorkBuddy 国内版一键安装（CDP 注入，默认星空主题）
-// 用法：node scripts/apply.mjs [--theme starry-night] [--port 9224] [--exe PATH] [--watch 300]
+// 用法：node scripts/apply.mjs [--theme starry-night] [--port 9224] [--exe PATH] [--watch 1800]
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -16,7 +16,7 @@ for (let i = 0; i < argv.length; i += 1) {
 }
 const theme = args.theme ?? "starry-night";
 const port = Number(args.port ?? 9224);
-const watchSeconds = Number(args.watch ?? 300);
+const watchSeconds = Number(args.watch ?? 1800);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const EXES = ["WorkBuddy-app.exe", "WorkBuddy.exe"];
@@ -102,6 +102,6 @@ if (watchSeconds > 0) {
     await sleep(20000);
     if (!(await cdpReady())) break;
     const st = status();
-    if (!Array.isArray(st) || !st.some((s) => s && s.installed)) apply();
+    if (!Array.isArray(st) || st.length === 0 || st.some((s) => !s || !s.installed)) apply();
   }
 }

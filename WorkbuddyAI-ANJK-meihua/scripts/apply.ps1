@@ -8,14 +8,14 @@
 .PARAMETER Exe
   显式指定 WorkBuddyAI-app.exe 路径
 .PARAMETER Watch
-  保活秒数，默认 300；0 表示不保活
+  保活秒数，默认 1800；0 表示不保活
 #>
 [CmdletBinding()]
 param(
   [int]$Port = 9223,
   [string]$Theme = "starry-night",
   [string]$Exe,
-  [int]$Watch = 300
+  [int]$Watch = 1800
 )
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot

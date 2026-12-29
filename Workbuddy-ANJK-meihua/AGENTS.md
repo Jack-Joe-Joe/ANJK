@@ -23,7 +23,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\apply.ps1
 node scripts/apply.mjs
 ```
 
-脚本会自动探测运行中的 `WorkBuddy-app.exe`；若 CDP 未就绪则以 `--remote-debugging-port=9224` 重启国内版，然后注入默认主题 `starry-night`（星空），并在之后 300 秒内保活。
+脚本会自动探测运行中的 `WorkBuddy-app.exe`；若 CDP 未就绪则以 `--remote-debugging-port=9224` 重启国内版，然后注入默认主题 `starry-night`（星空），并在之后 1800 秒内保活（打开设置等独立窗口时会自动补注入）。
 
 探测不到国内版时，显式指定路径：
 
