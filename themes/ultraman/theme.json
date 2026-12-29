@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "ultraman",
+  "name": "奥特曼打怪",
+  "hero": "hero.webp",
+  "colors": {
+    "accent": "#ff6b3d",
+    "secondary": "#ffc94d",
+    "surface": "#1a1013",
+    "text": "#ffe6d5"
+  },
+  "copy": null
+}
