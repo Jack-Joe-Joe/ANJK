@@ -17,7 +17,7 @@ export const CSS_SENTINELS = {
   text: "#0a0b0c",
 };
 
-export function buildSkinMenuScript({ entries, activeId, styleId, menuId, cssTemplate = "" }) {
+export function buildSkinMenuScript({ entries, activeId, preferSaved = false, styleId, menuId, cssTemplate = "" }) {
   if (!Array.isArray(entries) || entries.length === 0) {
     throw new Error("皮肤菜单至少需要一个主题");
   }
@@ -39,6 +39,7 @@ export function buildSkinMenuScript({ entries, activeId, styleId, menuId, cssTem
     styleId,
     menuId,
     activeId,
+    preferSaved,
     themes,
     cssTemplate,
     sentinels: CSS_SENTINELS,
@@ -46,6 +47,7 @@ export function buildSkinMenuScript({ entries, activeId, styleId, menuId, cssTem
     storageKey: "workbuddyCustomTheme",
     hiddenKey: "workbuddyHiddenThemes",
     adjustKey: "workbuddySkinAdjust",
+    activeKey: "workbuddySkinActive",
   });
 
   return `(() => {
@@ -168,7 +170,7 @@ export function buildSkinMenuScript({ entries, activeId, styleId, menuId, cssTem
   };
   const themeGroup = makeGroup("\\u4e3b\\u9898");
   const adjustGroup = makeGroup("\\u753b\\u9762\\u8c03\\u8282");
-  const sysGroup = makeGroup("\\u7cfb\\u7edf\\u753b\\u9762");
+  const sysGroup = makeGroup("\\u7cfb\\u7edf");
   panel.append(themeGroup.wrap, adjustGroup.wrap, sysGroup.wrap);
 
   // ---- 主题隐藏 / 彻底删除：隐藏列表可展开，逐项恢复（↺）或彻底删除（×）----
@@ -252,11 +254,6 @@ export function buildSkinMenuScript({ entries, activeId, styleId, menuId, cssTem
     if (item) { item.remove(); rows.delete(id); }
     updateRestoreRow();
   };
-  const restoreHidden = () => {
-    hidden = new Set(); saveHidden();
-    for (const [rowId, item] of rows) { if (rowId !== data.customId) item.style.display = "flex"; }
-    updateRestoreRow();
-  };
   const addDelete = (item, id) => {
     item.style.display = "flex";
     const text = item.querySelector("span + span");
@@ -272,7 +269,7 @@ export function buildSkinMenuScript({ entries, activeId, styleId, menuId, cssTem
   };
 
   // ---- 画面调节：背景（定位/缩放/蒙层）+ 输入框/侧边栏/面板 各自可折叠的「透明 / 虚化 / 折射」----
-  const DEFAULT_ADJUST = { pos: "right center", zoom: 100, bgBlur: 0, dim: 0, inAlpha: 0, inBlur: 0, sideAlpha: 0, sideBlur: 0, sysAlpha: 0, sysBlur: 0 };
+  const DEFAULT_ADJUST = { pos: "right center", zoom: 100, bgBlur: 0, dim: 0, inAlpha: 0, inBlur: 0, sideAlpha: 0, sideBlur: 0, sysAlpha: 0, sysBlur: 0, itemAlpha: 0 };
   const DEFAULT_PANEL = { alpha: 0, blur: 0 };
   const PANEL_KEY = "workbuddySkinPanel";
   const loadPanel = () => { try { const v = JSON.parse(localStorage.getItem(PANEL_KEY) ?? "null") || {}; return { alpha: typeof v.alpha === "number" ? v.alpha : DEFAULT_PANEL.alpha, blur: typeof v.blur === "number" ? v.blur : DEFAULT_PANEL.blur }; } catch { return { ...DEFAULT_PANEL }; } };
@@ -286,7 +283,9 @@ export function buildSkinMenuScript({ entries, activeId, styleId, menuId, cssTem
     const all = loadAdjustAll(); all[id] = adj;
     try { localStorage.setItem(data.adjustKey, JSON.stringify(all)); } catch {}
   };
-  const ADJUST_VARS = ["--wb-pos", "--wb-size", "--wb-bg-blur", "--wb-overlay-left", "--wb-overlay-bottom", "--wb-overlay-main", "--wb-input-alpha", "--wb-input-blur", "--wb-side-alpha", "--wb-side-blur", "--wb-sys-alpha", "--wb-sys-blur"];
+  const ADJUST_VARS = ["--wb-pos", "--wb-size", "--wb-bg-blur", "--wb-overlay-left", "--wb-overlay-bottom", "--wb-input-alpha", "--wb-input-blur", "--wb-side-alpha", "--wb-side-blur", "--wb-sys-bg", "--wb-sys-blur", "--wb-item-alpha"];
+  // 旧版本遗留的内联变量，注入新脚本时顺手清掉
+  for (const p of ["--wb-item-blur", "--wb-overlay-main", "--wb-sys-alpha"]) document.documentElement.style.removeProperty(p);
   const clearAdjustVars = () => { for (const p of ADJUST_VARS) document.documentElement.style.removeProperty(p); };
 
   const adjustSection = document.createElement("div");
@@ -349,12 +348,11 @@ export function buildSkinMenuScript({ entries, activeId, styleId, menuId, cssTem
     inputShift: numOr(lgSaved.inputShift, 12),
     sidebarShift: numOr(lgSaved.sidebarShift, 12),
     panelShift: numOr(lgSaved.panelShift, 12),
-    sysShift: numOr(lgSaved.sysShift, 12),
     dispersion: Math.round(numOr(lgSaved.dispersion, 0.13) * 100),
   };
   const pushLiquid = () => {
     const api = window.__workbuddyLiquidGlass;
-    if (api && api.setParams) api.setParams({ inputShift: lg.inputShift, sidebarShift: lg.sidebarShift, panelShift: lg.panelShift, sysShift: lg.sysShift, dispersion: lg.dispersion / 100 });
+    if (api && api.setParams) api.setParams({ inputShift: lg.inputShift, sidebarShift: lg.sidebarShift, panelShift: lg.panelShift, dispersion: lg.dispersion / 100 });
   };
 
   // 输入框
@@ -372,20 +370,19 @@ export function buildSkinMenuScript({ entries, activeId, styleId, menuId, cssTem
   // 玻璃通用：色散
   const lgDispCtl = makeSlider("\\u8272\\u6563", 0, 25, 1, "lgDisp", "%", (v) => { lg.dispersion = v; pushLiquid(); }, glassGroup.body);
 
-  // 系统画面：定时任务 / 资料库 / 专家·技能·连接器 / 消息中心 / 设置面板
+  // 系统：定时任务 / 资料库 / 专家·技能·连接器 / 消息中心
   const sysHint = document.createElement("div");
-  sysHint.textContent = "\\u5b9a\\u65f6\\u4efb\\u52a1 \\u00b7 \\u8d44\\u6599\\u5e93 \\u00b7 \\u4e13\\u5bb6\\u6280\\u80fd\\u8fde\\u63a5\\u5668 \\u00b7 \\u6d88\\u606f\\u4e2d\\u5fc3 \\u00b7 \\u8bbe\\u7f6e\\u9762\\u677f";
+  sysHint.textContent = "\\u5b9a\\u65f6\\u4efb\\u52a1 \\u00b7 \\u8d44\\u6599\\u5e93 \\u00b7 \\u4e13\\u5bb6\\u00b7\\u6280\\u80fd\\u00b7\\u8fde\\u63a5\\u5668 \\u00b7 \\u6d88\\u606f\\u4e2d\\u5fc3";
   sysHint.style.cssText = "padding:2px 2px 0;font-size:11px;opacity:.62;line-height:1.5;";
   sysGroup.body.appendChild(sysHint);
-  const sysAlphaCtl = makeSlider("\\u900f\\u660e", 0, 100, 5, "sysAlpha", "%", null, sysGroup.body);
+  const sysAlphaCtl = makeSlider("\\u80cc\\u666f", 0, 100, 5, "sysAlpha", "%", null, sysGroup.body);
   const sysBlurCtl = makeSlider("\\u865a\\u5316", 0, 30, 1, "sysBlur", "px", null, sysGroup.body);
-  const lgSysCtl = makeSlider("\\u6298\\u5c04", 0, 30, 1, "lgSys", "px", (v) => { lg.sysShift = v; pushLiquid(); }, sysGroup.body);
+  const sysItemAlphaCtl = makeSlider("\\u900f\\u660e", 0, 100, 5, "itemAlpha", "%", null, sysGroup.body);
 
   const syncLiquidUi = () => {
     lgInCtl.input.value = String(lg.inputShift); lgInCtl.val.textContent = lg.inputShift + "px";
     lgSideCtl.input.value = String(lg.sidebarShift); lgSideCtl.val.textContent = lg.sidebarShift + "px";
     lgPanelCtl.input.value = String(lg.panelShift); lgPanelCtl.val.textContent = lg.panelShift + "px";
-    lgSysCtl.input.value = String(lg.sysShift); lgSysCtl.val.textContent = lg.sysShift + "px";
     lgDispCtl.input.value = String(lg.dispersion); lgDispCtl.val.textContent = lg.dispersion + "%";
   };
   syncLiquidUi();
@@ -398,7 +395,7 @@ export function buildSkinMenuScript({ entries, activeId, styleId, menuId, cssTem
   resetBtn.addEventListener("click", () => {
     updateAdjust({ ...DEFAULT_ADJUST });
     updatePanel({ ...DEFAULT_PANEL });
-    lg.inputShift = 12; lg.sidebarShift = 12; lg.panelShift = 12; lg.sysShift = 12; lg.dispersion = 13;
+    lg.inputShift = 12; lg.sidebarShift = 12; lg.panelShift = 12; lg.dispersion = 13;
     syncLiquidUi();
     pushLiquid();
   });
@@ -421,6 +418,7 @@ export function buildSkinMenuScript({ entries, activeId, styleId, menuId, cssTem
     sideBlurCtl.input.value = String(a.sideBlur); sideBlurCtl.val.textContent = a.sideBlur + "px";
     sysAlphaCtl.input.value = String(a.sysAlpha ?? 0); sysAlphaCtl.val.textContent = (a.sysAlpha ?? 0) + "%";
     sysBlurCtl.input.value = String(a.sysBlur ?? 0); sysBlurCtl.val.textContent = (a.sysBlur ?? 0) + "px";
+    sysItemAlphaCtl.input.value = String(a.itemAlpha ?? 0); sysItemAlphaCtl.val.textContent = (a.itemAlpha ?? 0) + "%";
     const pv = loadPanel();
     panelAlphaCtl.input.value = String(pv.alpha); panelAlphaCtl.val.textContent = pv.alpha + "%";
     panelBlurCtl.input.value = String(pv.blur); panelBlurCtl.val.textContent = pv.blur + "px";
@@ -435,13 +433,13 @@ export function buildSkinMenuScript({ entries, activeId, styleId, menuId, cssTem
     const k = Math.max(0, Math.min(100, Number(a.dim))) / 100;
     s.setProperty("--wb-overlay-left", (96 * k).toFixed(1) + "%");
     s.setProperty("--wb-overlay-bottom", (78 * k).toFixed(1) + "%");
-    s.setProperty("--wb-overlay-main", (74 * k).toFixed(1) + "%");
     s.setProperty("--wb-input-alpha", a.inAlpha + "%");
     s.setProperty("--wb-input-blur", a.inBlur + "px");
     s.setProperty("--wb-side-alpha", a.sideAlpha + "%");
     s.setProperty("--wb-side-blur", a.sideBlur + "px");
-    s.setProperty("--wb-sys-alpha", (a.sysAlpha ?? 0) + "%");
+    s.setProperty("--wb-sys-bg", (a.sysAlpha ?? 0) + "%");
     s.setProperty("--wb-sys-blur", (a.sysBlur ?? 0) + "px");
+    s.setProperty("--wb-item-alpha", (a.itemAlpha ?? 0) + "%");
     syncAdjustUi(id);
   };
   function updatePanel(patch) {
@@ -453,15 +451,6 @@ export function buildSkinMenuScript({ entries, activeId, styleId, menuId, cssTem
     try { window.__workbuddyLiquidGlass && window.__workbuddyLiquidGlass.refresh && window.__workbuddyLiquidGlass.refresh(); } catch (e) {}
   }
   const updateAdjust = (patch) => {
-    if (patch && (Object.prototype.hasOwnProperty.call(patch, "panelAlpha") || Object.prototype.hasOwnProperty.call(patch, "panelBlur"))) {
-      const pp = {};
-      if (Object.prototype.hasOwnProperty.call(patch, "panelAlpha")) pp.alpha = patch.panelAlpha;
-      if (Object.prototype.hasOwnProperty.call(patch, "panelBlur")) pp.blur = patch.panelBlur;
-      updatePanel(pp);
-      const rest = { ...patch }; delete rest.panelAlpha; delete rest.panelBlur;
-      if (Object.keys(rest).length === 0) return;
-      patch = rest;
-    }
     const id = document.documentElement.dataset.workbuddySkin;
     if (!id) return;
     const next = { ...getAdjust(id), ...patch };
@@ -489,6 +478,11 @@ export function buildSkinMenuScript({ entries, activeId, styleId, menuId, cssTem
       html.classList.toggle(cls, dark ? isDarkCls : !isDarkCls);
     });
   };
+  // 主题持久化：用户选过的主题写入 localStorage，重启应用后自启动补注入时优先恢复
+  const loadSavedActive = () => {
+    try { const raw = localStorage.getItem(data.activeKey); return raw === null ? undefined : JSON.parse(raw); } catch { return undefined; }
+  };
+  const saveActive = (id) => { try { localStorage.setItem(data.activeKey, JSON.stringify(id)); } catch {} };
   const setTheme = (id) => {
     const theme = data.themes.find((candidate) => candidate.id === id);
     if (!theme) return;
@@ -499,6 +493,7 @@ export function buildSkinMenuScript({ entries, activeId, styleId, menuId, cssTem
     applyMode(theme.surface);
     applyAdjust(theme.id);
     paint(theme.id);
+    saveActive(theme.id);
   };
   const clearTheme = () => {
     style.textContent = "";
@@ -508,6 +503,7 @@ export function buildSkinMenuScript({ entries, activeId, styleId, menuId, cssTem
     applyMode("#ffffff");
     clearAdjustVars();
     paint(null);
+    saveActive(null);
   };
 
   for (const theme of data.themes) {
@@ -571,10 +567,13 @@ export function buildSkinMenuScript({ entries, activeId, styleId, menuId, cssTem
   const applyCustomTheme = (theme) => {
     style.textContent = buildCustomCss(theme.dataUrl, theme.colors);
     document.documentElement.dataset.workbuddySkin = data.customId;
+    document.documentElement.style.setProperty("--wb-panel-surface", theme.colors.surface);
+    document.documentElement.style.setProperty("--wb-panel-text", theme.colors.text);
     applyMode(theme.colors.surface);
     applyAdjust(data.customId);
     ensureCustomRow(theme);
     paint(data.customId);
+    saveActive(data.customId);
   };
 
   let customRow = null;
@@ -831,11 +830,17 @@ export function buildSkinMenuScript({ entries, activeId, styleId, menuId, cssTem
   root.append(button, panel, picker, ctxMenu);
   document.body.appendChild(root);
   applyPanelVars();
-  if (data.activeId === null) clearTheme();
+  // 自启动补注入（preferSaved）时优先恢复上次选中的主题；命令行显式切换时以传入主题为准
+  const savedActive = data.preferSaved ? loadSavedActive() : undefined;
+  const customSaved = loadCustom();
+  if (savedActive === null) clearTheme();
+  else if (savedActive === data.customId && customSaved) applyCustomTheme(customSaved);
+  else if (typeof savedActive === "string" && !purged.has(savedActive) && data.themes.some((t) => t.id === savedActive)) setTheme(savedActive);
+  else if (data.activeId === null) clearTheme();
   else setTheme(data.activeId);
 
   // 供脚本化调用与测试：window.__workbuddySkin.importFromDataUrl(dataUrl, name)
-  window.__workbuddySkin = { importFromDataUrl, setTheme, clearTheme, deleteCustom, hideTheme, restoreHidden, updateAdjust, getAdjust };
+  window.__workbuddySkin = { importFromDataUrl, setTheme, clearTheme, deleteCustom, hideTheme, updateAdjust, getAdjust };
   return true;
 })();
 ${buildLiquidGlassScript()}`;

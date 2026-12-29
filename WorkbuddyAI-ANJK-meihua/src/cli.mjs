@@ -1,12 +1,11 @@
 #!/usr/bin/env node
-import { access, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { DEFAULT_CDP_PORT, DEFAULT_THEME_ID, EXPECTED_BUNDLE_ID, RENDERER_URL_HINT, resolveStudioPaths } from "./constants.mjs";
+import { cdpReady, findApp, isProcessRunning } from "./app.mjs";
+import { DEFAULT_CDP_PORT, DEFAULT_THEME_ID, PRODUCT_NAME, RENDERER_URL_HINT, resolvePaths } from "./constants.mjs";
 import { applySkin, removeSkin, skinStatus } from "./injector.mjs";
-import { loadTheme } from "./theme-schema.mjs";
-import { createSingleImageTheme, listThemes } from "./theme-store.mjs";
+import { listThemes, loadTheme } from "./themes.mjs";
 
 const sourceRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -29,103 +28,60 @@ function portFrom(value) {
   return port;
 }
 
-function defaults(overrides) {
-  const paths = resolveStudioPaths();
-  return {
-    bundledThemesRoot: join(sourceRoot, "themes"),
-    userThemesRoot: paths.userThemesRoot,
-    loadTheme,
-    listThemes,
-    createSingleImageTheme,
-    applySkin,
-    removeSkin,
-    skinStatus,
-    ...overrides,
-  };
-}
-
 export async function runCli(argv, overrides = {}) {
   const command = argv[0] ?? "help";
   const args = options(argv);
-  const deps = defaults(overrides);
-  const roots = [deps.bundledThemesRoot, deps.userThemesRoot];
+  const deps = { loadTheme, listThemes, applySkin, removeSkin, skinStatus, findApp, cdpReady, isProcessRunning, ...overrides };
+  const themeRoots = [join(sourceRoot, "themes"), resolvePaths().userThemesRoot];
 
   if (command === "help") {
     return {
-      commands: ["list", "remove --theme ID", "create --image PATH --name NAME", "apply [--theme ID] [--port 9223]", "pause", "status", "doctor"],
+      product: PRODUCT_NAME,
+      commands: [
+        "list",
+        "apply [--theme ID] [--port N] [--saved true]",
+        "pause [--port N]",
+        "status [--port N]",
+        "doctor [--port N]",
+      ],
     };
   }
-  if (command === "list") return deps.listThemes({ roots });
-  if (command === "remove") {
-    if (!args.theme) throw new Error("remove 需要 --theme");
-    const themes = await deps.listThemes({ roots });
-    const selected = themes.find((theme) => theme.id === args.theme);
-    if (!selected) throw new Error(`找不到主题：${args.theme}`);
-    await rm(selected.path, { recursive: true, force: true });
-    return { removed: selected.id, name: selected.name, path: selected.path };
-  }
-  if (command === "create") {
-    if (!args.image) throw new Error("create 需要 --image");
-    if (!args.name) throw new Error("create 需要 --name");
-    return deps.createSingleImageTheme({ imagePath: args.image, name: args.name, storeRoot: deps.userThemesRoot });
-  }
+  if (command === "list") return deps.listThemes({ roots: themeRoots });
   if (command === "apply") {
     const themeId = args.theme ?? DEFAULT_THEME_ID;
-    const themes = await deps.listThemes({ roots });
+    const themes = await deps.listThemes({ roots: themeRoots });
     const selected = themes.find((theme) => theme.id === themeId);
     if (!selected) throw new Error(`找不到主题：${themeId}`);
     const loadedTheme = await deps.loadTheme(selected.path);
     const menuThemes = [];
     for (const theme of themes) {
-      if (theme.id === themeId) {
-        menuThemes.push(loadedTheme);
-        continue;
-      }
       try {
         menuThemes.push(await deps.loadTheme(theme.path));
       } catch {
         // 坏主题不阻塞换肤，只是不进菜单
       }
     }
-    return deps.applySkin({ loadedTheme, themes: menuThemes, port: portFrom(args.port) });
+    return deps.applySkin({
+      loadedTheme,
+      themes: menuThemes,
+      port: portFrom(args.port),
+      preferSaved: args.saved === "true",
+    });
   }
-  if (command === "pause" || command === "restore") {
-    return deps.removeSkin({ port: portFrom(args.port) });
-  }
+  if (command === "pause") return deps.removeSkin({ port: portFrom(args.port) });
   if (command === "status") return deps.skinStatus({ port: portFrom(args.port) });
   if (command === "doctor") {
-    const exists = async (path) => access(path).then(() => true, () => false);
-    if (process.platform === "win32") {
-      const candidates = [
-        process.env.WORKBUDDY_EXE,
-        process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, "workbuddy", "WorkBuddy.exe"),
-        process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, "Programs", "workbuddy", "WorkBuddy.exe"),
-        process.env.ProgramFiles && join(process.env.ProgramFiles, "WorkBuddy", "WorkBuddy.exe"),
-        process.env["ProgramFiles(x86)"] && join(process.env["ProgramFiles(x86)"], "WorkBuddy", "WorkBuddy.exe"),
-      ].filter(Boolean);
-      let app = null;
-      for (const c of candidates) {
-        if (await exists(c)) { app = c; break; }
-      }
-      return {
-        platform: "win32",
-        app,
-        appFound: !!app,
-        candidates,
-        cdpPort: DEFAULT_CDP_PORT,
-        rendererHint: RENDERER_URL_HINT,
-        installRoot: resolveStudioPaths().installRoot,
-      };
-    }
-    const app = "/Applications/WorkBuddy.app";
+    const port = portFrom(args.port);
+    const app = await deps.findApp({});
     return {
-      platform: "darwin",
-      app,
-      appFound: await exists(app),
-      bundleId: EXPECTED_BUNDLE_ID,
-      cdpPort: DEFAULT_CDP_PORT,
+      platform: process.platform,
+      app: app?.launcher ?? null,
+      appFound: Boolean(app),
+      running: Boolean(app?.running) || deps.isProcessRunning(),
+      cdpPort: port,
+      cdpReady: await deps.cdpReady(port),
       rendererHint: RENDERER_URL_HINT,
-      installRoot: resolveStudioPaths().installRoot,
+      defaultTheme: DEFAULT_THEME_ID,
     };
   }
   throw new Error(`未知命令：${command}`);
@@ -135,7 +91,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   runCli(process.argv.slice(2))
     .then((result) => process.stdout.write(`${JSON.stringify(result, null, 2)}\n`))
     .catch((error) => {
-      process.stderr.write(`WorkBuddy-ANJK-meihua：${error.message}\n`);
+      process.stderr.write(`${PRODUCT_NAME}：${error.message}\n`);
       process.exitCode = 1;
     });
 }

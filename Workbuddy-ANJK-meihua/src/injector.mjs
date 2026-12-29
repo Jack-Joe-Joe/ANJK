@@ -38,7 +38,9 @@ async function themeEntry(loadedTheme) {
   };
 }
 
-export async function applySkin({ loadedTheme, themes, port, deps = {} }) {
+// preferSaved=true 时页面优先恢复用户上次选中的主题（自启动补注入用）；
+// 否则以传入的 loadedTheme 为准（命令行显式切换主题）
+export async function applySkin({ loadedTheme, themes, port, preferSaved = false, deps = {} }) {
   const wait = deps.waitForRendererTargets ?? waitForRendererTargets;
   const Session = deps.Session ?? CdpSession;
   const menuThemes = themes?.length ? themes : [loadedTheme];
@@ -56,13 +58,13 @@ export async function applySkin({ loadedTheme, themes, port, deps = {} }) {
         surface: CSS_SENTINELS.surface,
         text: CSS_SENTINELS.text,
       },
-      copy: null,
     },
     heroDataUrl: CSS_SENTINELS.hero,
   });
   const expression = buildSkinMenuScript({
     entries,
     activeId: themeId,
+    preferSaved,
     styleId: STYLE_ID,
     menuId: MENU_ID,
     cssTemplate,
@@ -82,6 +84,7 @@ export async function removeSkin({ port, deps = {} }) {
     try { window.__workbuddyLiquidGlass && window.__workbuddyLiquidGlass.destroy && window.__workbuddyLiquidGlass.destroy(); } catch (e) {}
     document.getElementById(${JSON.stringify(STYLE_ID)})?.remove();
     document.getElementById(${JSON.stringify(MENU_ID)})?.remove();
+    document.getElementById("wb-bg-layer")?.remove();
     delete document.documentElement.dataset.workbuddySkin;
     return true;
   })()`;

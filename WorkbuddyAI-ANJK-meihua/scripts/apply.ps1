@@ -1,33 +1,20 @@
-<#
+﻿<#
 .SYNOPSIS
-  WorkbuddyAI-ANJK-meihua — Windows 国际版一键安装（CDP 注入）
-.PARAMETER Theme
-  主题 id，默认 starry-night（星空）
+  WorkbuddyAI-ANJK-meihua — Windows 国际版一键安装
+.DESCRIPTION
+  等价于 install-autostart.ps1：接管快捷方式 + 注册登录自启 + 立即注入（默认星空主题，之后恢复上次选中的主题）
 .PARAMETER Port
   CDP 调试端口，默认 9223
+.PARAMETER Theme
+  首次注入使用的主题，默认 starry-night
 .PARAMETER Exe
-  显式指定 WorkBuddyAI-app.exe 路径
-.PARAMETER Watch
-  保活秒数，默认 1800；0 表示不保活
+  显式指定 WorkBuddyAI.exe 或 WorkBuddyAI-app.exe 路径
 #>
 [CmdletBinding()]
 param(
   [int]$Port = 9223,
   [string]$Theme = "starry-night",
-  [string]$Exe,
-  [int]$Watch = 1800
+  [string]$Exe
 )
 $ErrorActionPreference = 'Stop'
-$Root = Split-Path -Parent $PSScriptRoot
-$node = (Get-Command node -ErrorAction SilentlyContinue).Source
-if (-not $node) {
-  $homeNode = Join-Path $env:USERPROFILE '.workbuddy\binaries\node\versions'
-  if (Test-Path $homeNode) {
-    $n = Get-ChildItem $homeNode -Directory | Sort-Object Name -Descending | Select-Object -First 1
-    if ($n) { $node = Join-Path $n.FullName 'node.exe' }
-  }
-}
-if (-not $node) { Write-Error '未找到 node，请先安装 Node.js'; exit 1 }
-$cliArgs = @((Join-Path $Root 'scripts/apply.mjs'), '--port', "$Port", '--theme', $Theme, '--watch', "$Watch")
-if ($Exe) { $cliArgs += @('--exe', $Exe) }
-& $node @cliArgs
+& (Join-Path $PSScriptRoot 'install-autostart.ps1') -Port $Port -Theme $Theme -Exe $Exe

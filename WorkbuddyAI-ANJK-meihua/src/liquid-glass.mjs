@@ -1,22 +1,22 @@
 // iOS 液态玻璃折射运行时
 // 原理：全带宽单调 smoothstep 位移剖面（m = 1 - smoothstep(depth/bezel)，shift <= 0.55×bezel
 // 保证采样映射单调不折叠）+ 定向 specular 贴图 + backdrop-filter: url(#filter) blur() saturate()
-// 覆盖对象：输入框、侧边栏、控制面板、账号弹层
+// 覆盖对象：输入框、侧边栏、控制面板、账号弹层、系统画面、项目卡片
 export function buildLiquidGlassScript() {
   return `(() => {
   (function () {
     var W = window;
     try { if (W.__workbuddyLiquidGlass && W.__workbuddyLiquidGlass.destroy) W.__workbuddyLiquidGlass.destroy(); } catch (e) {}
     var NS = "http://www.w3.org/2000/svg";
-    // 可调参数：inputShift/sidebarShift/panelShift/sysShift 最大折射位移(px)、dispersion 色散强度(0~0.3)、ior 折射率、bezel 带宽(px)
-    var P = { bezel: 24, inputShift: 12, sidebarShift: 12, panelShift: 12, sysShift: 12, dispersion: 0.13, ior: 1.62 };
+    // 可调参数：inputShift/sidebarShift/panelShift/sysShift/itemShift 最大折射位移(px)、dispersion 色散强度(0~0.3)
+    var P = { inputShift: 12, sidebarShift: 12, panelShift: 12, sysShift: 12, itemShift: 10, dispersion: 0.13 };
+    // 只有面板可调的 4 项从 localStorage 恢复；sysShift / itemShift 保持内置默认值，避免旧版本残留的测试值影响画面
     try {
       var saved = JSON.parse(localStorage.getItem("workbuddySkinLiquid") || "null");
       if (saved && typeof saved === "object") {
         if (typeof saved.inputShift === "number") P.inputShift = saved.inputShift;
         if (typeof saved.sidebarShift === "number") P.sidebarShift = saved.sidebarShift;
         if (typeof saved.panelShift === "number") P.panelShift = saved.panelShift;
-        if (typeof saved.sysShift === "number") P.sysShift = saved.sysShift;
         if (typeof saved.dispersion === "number") P.dispersion = saved.dispersion;
       }
     } catch (e) {}
@@ -27,9 +27,10 @@ export function buildLiquidGlassScript() {
       { key: "sidebar", sel: "[data-view-id=sidebar]", minW: 80, minH: 120, radius: 20, bezel: 46, gain: 0.85, shiftKey: "sidebarShift" },
       { key: "panel", sel: "#workbuddy-skin-menu > div", minW: 80, minH: 60, radius: 16, bezel: 34, gain: 0.50, shiftKey: "panelShift" },
       { key: "popover", sel: ".user-menu-popover", minW: 160, minH: 120, radius: 16, bezel: 34, gain: 0.50, shiftKey: "panelShift" },
-      { key: "sys", sel: ".automation-main-page, .home-layout-page-pc, .expert-center-page, .notifications-panel, .settings-modal", minW: 260, minH: 200, radius: 16, bezel: 44, gain: 0.75, shiftKey: "sysShift" }
+      { key: "sys", sel: ".automation-main-page, .home-layout-page-pc, .expert-center-page, .skill-market, .connector-panel, .notifications-panel", minW: 260, minH: 200, radius: 16, bezel: 44, gain: 0.75, shiftKey: "sysShift" },
+      { key: "item", sel: 'article[class*="_card_"], .sm-card, .connector-card', minW: 120, minH: 60, radius: 16, bezel: 40, gain: 0.70, shiftKey: "itemShift" }
     ];
-    var state = { items: [], svg: null, defs: null, seq: 0, timer: 0, settle: 0, ro: null, mo: null, tick: 0, rebuild: 0 };
+    var state = { items: [], svg: null, defs: null, seq: 0, timer: 0, fallback: 0, settle: 0, ro: null, mo: null, tick: 0, rebuild: 0 };
 
     function sdf(px, py, hx, hy, r) {
       var qx = Math.abs(px) - (hx - r), qy = Math.abs(py) - (hy - r);
@@ -38,22 +39,9 @@ export function buildLiquidGlassScript() {
     }
     function smooth01(t) { if (t <= 0) return 0; if (t >= 1) return 1; return t * t * (3 - 2 * t); }
 
-    // 圆顶透镜高度剖面 h(e) = sqrt(1-(1-e)^2)（p=2，比 p=4 超椭圆衰减更缓，折射带更宽更接近 iOS 玻璃唇边）
-    // 返回坡度的精确 Snell 偏折（自限，无需硬 clamp）
-    function snellBend(e, n) {
-      var u = 1 - e;
-      var q = 1 - u * u;
-      var slope = q <= 1e-6 ? 1e6 : u * Math.pow(q, -0.5);
-      var inv = 1 / Math.sqrt(1 + slope * slope);
-      var sinT = slope * inv, cosT = inv;
-      var sinT2 = sinT / n; if (sinT2 > 0.9995) sinT2 = 0.9995;
-      var cosT2 = Math.sqrt(1 - sinT2 * sinT2);
-      return (sinT * cosT2 - cosT * sinT2) / (cosT * cosT2 + sinT * sinT2);
-    }
-
     function buildMaps(w, h, radius, bezel, key) {
       // 大元素（侧边栏）降采样生成贴图，feImage 拉伸回原尺寸
-      var k = Math.min(1, Math.sqrt(250000 / Math.max(1, w * h)));
+      var k = Math.min(1, Math.sqrt((key === "item" ? 30000 : 250000) / Math.max(1, w * h)));
       var cw = Math.max(8, Math.round(w * k)), ch = Math.max(8, Math.round(h * k));
       var cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
       var ctx = cv.getContext("2d");
@@ -163,6 +151,11 @@ export function buildLiquidGlassScript() {
         var els = Array.prototype.slice.call(document.querySelectorAll(tg.sel));
         for (var i = 0; i < els.length; i++) {
           var e = els[i];
+          // 项目卡片数量多（技能页上百个），只对视口内的卡片生成折射，滚动时由 tick 自动补齐
+          if (tg.key === "item") {
+            var vr = e.getBoundingClientRect();
+            if (vr.bottom < 0 || vr.top > W.innerHeight || vr.right < 0 || vr.left > W.innerWidth) continue;
+          }
           var w = Math.round(e.offsetWidth), h = Math.round(e.offsetHeight);
           var found = null;
           for (var j = 0; j < state.items.length; j++) if (state.items[j].el === e) { found = state.items[j]; break; }
@@ -220,7 +213,11 @@ export function buildLiquidGlassScript() {
     function schedule() {
       if (state.timer) return;
       // 与帧同步：拖动/渐展时滤镜区域逐帧跟随，避免延迟造成的扭曲滑动感
-      state.timer = (W.requestAnimationFrame || function (f) { return setTimeout(f, 16); })(function () { state.timer = 0; try { sync(false); } catch (e) {} });
+      var fired = false;
+      var run = function () { if (fired) return; fired = true; state.timer = 0; clearTimeout(state.fallback); try { sync(false); } catch (e) {} };
+      state.timer = (W.requestAnimationFrame || function (f) { return setTimeout(f, 16); })(run);
+      // rAF 被节流时由定时器兜底，保证切页/滚动后新卡片也能及时获得折射
+      state.fallback = setTimeout(run, 160);
       // 静止 260ms 后重建一次精确折射带，避免拉伸把上下边缘折射带稀释
       clearTimeout(state.settle);
       state.settle = setTimeout(function () { state.settle = 0; try { sync(true); } catch (e) {} }, 260);
@@ -231,6 +228,7 @@ export function buildLiquidGlassScript() {
         else clearTimeout(state.timer);
         state.timer = 0;
       }
+      clearTimeout(state.fallback); state.fallback = 0;
       clearTimeout(state.settle); state.settle = 0;
     }
 
@@ -245,7 +243,11 @@ export function buildLiquidGlassScript() {
         var els = document.querySelectorAll(TARGETS[ti].sel);
         for (var i = 0; i < els.length; i++) {
           var e = els[i];
-          if (e.offsetWidth >= TARGETS[ti].minW && e.offsetHeight >= TARGETS[ti].minH && !e.style.getPropertyValue("--wb-lg-refract")) { schedule(); return; }
+          if (TARGETS[ti].key === "item") {
+            var vr = e.getBoundingClientRect();
+            if (vr.bottom < 0 || vr.top > W.innerHeight || vr.right < 0 || vr.left > W.innerWidth) continue;
+          }
+          if (e.offsetWidth >= TARGETS[ti].minW && e.offsetHeight >= TARGETS[ti].minH && !e.style.getPropertyValue("--wb-lg-refract")) { try { sync(false); } catch (err) {} return; }
         }
       }
     }, 900);
@@ -255,17 +257,17 @@ export function buildLiquidGlassScript() {
 
     W.__workbuddyLiquidGlass = {
       refresh: function () { try { sync(); } catch (e) {} },
-      getParams: function () { return { inputShift: P.inputShift, sidebarShift: P.sidebarShift, panelShift: P.panelShift, dispersion: P.dispersion, ior: P.ior }; },
+      getParams: function () { return { inputShift: P.inputShift, sidebarShift: P.sidebarShift, panelShift: P.panelShift, sysShift: P.sysShift, itemShift: P.itemShift, dispersion: P.dispersion }; },
       setParams: function (p) {
         if (!p) return;
-        if (typeof p.shift === "number") { P.inputShift = p.shift; P.sidebarShift = p.shift; P.panelShift = p.shift; P.sysShift = p.shift; }
+        if (typeof p.shift === "number") { P.inputShift = p.shift; P.sidebarShift = p.shift; P.panelShift = p.shift; P.sysShift = p.shift; P.itemShift = p.shift; }
         if (typeof p.inputShift === "number") P.inputShift = p.inputShift;
         if (typeof p.sidebarShift === "number") P.sidebarShift = p.sidebarShift;
         if (typeof p.panelShift === "number") P.panelShift = p.panelShift;
         if (typeof p.sysShift === "number") P.sysShift = p.sysShift;
+        if (typeof p.itemShift === "number") P.itemShift = p.itemShift;
         if (typeof p.dispersion === "number") P.dispersion = p.dispersion;
-        if (typeof p.ior === "number") P.ior = Math.max(1.05, Math.min(2.2, p.ior));
-        try { localStorage.setItem("workbuddySkinLiquid", JSON.stringify({ inputShift: P.inputShift, sidebarShift: P.sidebarShift, panelShift: P.panelShift, sysShift: P.sysShift, dispersion: P.dispersion, ior: P.ior })); } catch (e) {}
+        try { localStorage.setItem("workbuddySkinLiquid", JSON.stringify({ inputShift: P.inputShift, sidebarShift: P.sidebarShift, panelShift: P.panelShift, dispersion: P.dispersion })); } catch (e) {}
         if (state.rebuild) clearTimeout(state.rebuild);
         state.rebuild = setTimeout(function () {
           state.rebuild = 0;

@@ -16,10 +16,6 @@ function color(value, fallback) {
   return result;
 }
 
-function copy(value, fallback = "") {
-  return JSON.stringify(typeof value === "string" ? value : fallback);
-}
-
 export function buildSkinCss({ theme, heroDataUrl }) {
   if (!/^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(heroDataUrl)) {
     throw new Error("hero 必须是本地 PNG、JPEG 或 WebP 数据");
@@ -104,8 +100,17 @@ body[data-application-name=workbuddy] {
   background-position: var(--wb-pos, right center) !important;
   background-size: var(--wb-size, cover) !important;
   background-repeat: no-repeat !important;
-  filter: blur(var(--wb-bg-blur, 0px)) !important;
+  filter: blur(calc(var(--wb-bg-blur, 0px) + var(--wb-sys-blur, 0px))) !important;
   will-change: filter !important;
+}
+/* 系统「背景」：只调整背面背景图（壁纸泛白变淡），不改变项目框表面 */
+#wb-bg-layer::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  background: #ffffff !important;
+  opacity: calc(var(--wb-sys-bg, 0%) * 0.55) !important;
+  pointer-events: none !important;
 }
 
 /* 关键：teams-container 是 #root 直接子层，默认有不透明灰底，会完全盖住背景图 */
@@ -176,28 +181,18 @@ body[data-application-name=workbuddy] {
     10px 0 26px -16px rgba(0,0,0,.32) !important;
 }
 
-/* 侧边栏内部小卡片/分组标题：同款薄玻璃，几乎无描边（只留极淡顶部过渡） */
+/* 侧边栏内部小卡片/分组标题：同款薄玻璃，几乎无描边（只留极淡顶部过渡）
+   应用自带高优先级强规则（深色底），所以同时挂上侧边栏前缀选择器提高优先级 */
 .conversation-section-label,
-.collapsible-section-header {
-  background: transparent !important;
-  background-color: color-mix(in srgb, var(--wb-surface) var(--wb-side-alpha, 0%), transparent) !important;
-  background-image: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.01)) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.07) !important;
-  border-color: transparent !important;
-}
+.collapsible-section-header,
 [data-view-id=sidebar] .collapsible-section-header,
-[data-view-id=sidebar] .conversation-section-label {
-  background-color: color-mix(in srgb, var(--wb-surface) var(--wb-side-alpha, 0%), transparent) !important;
-  background-image: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.01)) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.07) !important;
-  border-color: transparent !important;
-}
-/* 应用自带的强规则（background: var(--wb-sidebar-bg) !important，深色 #1f1f1f）压过普通选择器，这里用更高优先级盖掉 */
+[data-view-id=sidebar] .conversation-section-label,
 [data-view-id=sidebar] .conversation-section-content [class^="collapsible-section"] > [class*="header"] {
   background: transparent !important;
   background-color: color-mix(in srgb, var(--wb-surface) var(--wb-side-alpha, 0%), transparent) !important;
   background-image: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.01)) !important;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.07) !important;
+  border-color: transparent !important;
 }
 
 /* 输入框：iOS 液态玻璃（首页与对话页共用 .cr-input-container） */
@@ -273,13 +268,15 @@ body[data-application-name=workbuddy] {
   -webkit-backdrop-filter: var(--wb-lg-refract, none) blur(var(--wb-panel-blur, 0px)) saturate(135%) contrast(1.01) !important;
 }
 
-/* 系统画面：定时任务 / 资料库 / 专家·技能·连接器 / 消息中心 / 设置面板，同款薄玻璃 */
+/* 系统画面：定时任务 / 资料库 / 专家·技能·连接器（含技能、连接器） / 消息中心，同款薄玻璃 */
 .automation-main-page,
 .home-layout-page-pc,
 .home-sidebar-pc.knowledge-sidebar-pc,
 .expert-center-page,
+.skill-market,
+.connector-panel,
 .notifications-panel {
-  background-color: color-mix(in srgb, var(--wb-surface) var(--wb-sys-alpha, 0%), transparent) !important;
+  background-color: transparent !important;
   background-image:
     var(--wb-lg-spec, none),
     radial-gradient(120% 34% at 6% 0%, rgba(255,255,255,.025) 0%, rgba(255,255,255,.006) 42%, rgba(255,255,255,0) 72%),
@@ -287,8 +284,8 @@ body[data-application-name=workbuddy] {
   background-size: 100% 100%, 100% 100%, 100% 100% !important;
   background-repeat: no-repeat !important;
   border-radius: 16px !important;
-  backdrop-filter: blur(var(--wb-sys-blur, 0px)) saturate(135%) contrast(1.01) !important;
-  -webkit-backdrop-filter: blur(var(--wb-sys-blur, 0px)) saturate(135%) contrast(1.01) !important;
+  backdrop-filter: saturate(135%) contrast(1.01) !important;
+  -webkit-backdrop-filter: saturate(135%) contrast(1.01) !important;
   box-shadow:
     inset 0 1px 0 0 rgba(255,255,255,.035),
     inset 0 -1px 0 0 rgba(255,255,255,.012),
@@ -297,61 +294,40 @@ body[data-application-name=workbuddy] {
 [data-wb-lg] .automation-main-page,
 [data-wb-lg] .home-layout-page-pc,
 [data-wb-lg] .expert-center-page,
+[data-wb-lg] .skill-market,
+[data-wb-lg] .connector-panel,
 [data-wb-lg] .notifications-panel {
   clip-path: inset(0 round 16px) !important;
-  backdrop-filter: var(--wb-lg-refract, none) blur(var(--wb-sys-blur, 0px)) saturate(135%) contrast(1.01) !important;
-  -webkit-backdrop-filter: var(--wb-lg-refract, none) blur(var(--wb-sys-blur, 0px)) saturate(135%) contrast(1.01) !important;
-}
-/* 系统画面内的卡片：随系统画面透明度微调，保留层次又能透出壁纸 */
-.automation-main-page [class*="card"],
-.home-layout-page-pc [class*="card"],
-.expert-center-page [class*="card"],
-.notifications-panel [class*="card"] {
-  background-color: color-mix(in srgb, var(--wb-surface) calc(var(--wb-sys-alpha, 0%) + 12%), transparent) !important;
-  border-color: rgba(255,255,255,.035) !important;
+  backdrop-filter: var(--wb-lg-refract, none) saturate(135%) contrast(1.01) !important;
+  -webkit-backdrop-filter: var(--wb-lg-refract, none) saturate(135%) contrast(1.01) !important;
 }
 
-/* 设置窗口（独立渲染进程，body 为 settings-window）：同款系统画面玻璃 */
-html:has(body.settings-window) {
-  --wb-surface: ${colors.surface};
-  --wb-text: ${colors.text};
-  --wb-accent: ${colors.accent};
-  --wb-secondary: ${colors.secondary};
-  background: transparent !important;
-}
-body.settings-window {
-  --wb-surface: ${colors.surface};
-  --wb-text: ${colors.text};
-  --wb-accent: ${colors.accent};
-  --wb-secondary: ${colors.secondary};
-}
-body.settings-window .settings-window-root,
-body.settings-window .settings-modal__content,
-body.settings-window .settings-modal__sidebar,
-body.settings-window .settings-navigation {
-  background: transparent !important;
-  background-image: none !important;
-}
-body.settings-window .settings-modal {
-  background-color: color-mix(in srgb, var(--wb-surface) var(--wb-sys-alpha, 0%), transparent) !important;
+/* 项目卡片：与控制面板同款小块玻璃（专家 / 技能 / 连接器），透明·虚化·折射线性可调 */
+article[class*="_card_"],
+.sm-card,
+.connector-card {
+  background-color: color-mix(in srgb, var(--wb-surface) var(--wb-item-alpha, 0%), transparent) !important;
   background-image:
     var(--wb-lg-spec, none),
     radial-gradient(120% 34% at 6% 0%, rgba(255,255,255,.025) 0%, rgba(255,255,255,.006) 42%, rgba(255,255,255,0) 72%),
     linear-gradient(160deg, rgba(255,255,255,.02) 0%, rgba(255,255,255,.005) 34%, rgba(255,255,255,0) 64%, rgba(255,255,255,.01) 100%) !important;
   background-size: 100% 100%, 100% 100%, 100% 100% !important;
   background-repeat: no-repeat !important;
+  border: 1px solid rgba(255,255,255,.035) !important;
   border-radius: 16px !important;
-  backdrop-filter: var(--wb-lg-refract, none) blur(var(--wb-sys-blur, 0px)) saturate(135%) contrast(1.01) !important;
-  -webkit-backdrop-filter: var(--wb-lg-refract, none) blur(var(--wb-sys-blur, 0px)) saturate(135%) contrast(1.01) !important;
-  box-shadow: inset 0 1px 0 0 rgba(255,255,255,.035), 0 16px 40px -20px rgba(0,0,0,.30) !important;
+  backdrop-filter: saturate(135%) contrast(1.01) !important;
+  -webkit-backdrop-filter: saturate(135%) contrast(1.01) !important;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255,255,255,.035),
+    inset 0 -1px 0 0 rgba(255,255,255,.01),
+    0 8px 22px -14px rgba(0,0,0,.30) !important;
 }
-[data-wb-lg] body.settings-window .settings-modal {
+[data-wb-lg] article[class*="_card_"],
+[data-wb-lg] .sm-card,
+[data-wb-lg] .connector-card {
   clip-path: inset(0 round 16px) !important;
-}
-body.settings-window .general-settings-panel__group-card,
-body.settings-window .wb-storage__card {
-  background-color: color-mix(in srgb, var(--wb-surface) calc(var(--wb-sys-alpha, 0%) + 12%), transparent) !important;
-  border-color: rgba(255,255,255,.035) !important;
+  backdrop-filter: var(--wb-lg-refract, none) saturate(135%) contrast(1.01) !important;
+  -webkit-backdrop-filter: var(--wb-lg-refract, none) saturate(135%) contrast(1.01) !important;
 }
 
 /* 聊天内容延伸到输入框背后：从输入框上沿开始渐隐，到输入框中线前已淡到看不清；
@@ -429,33 +405,6 @@ body.settings-window .wb-storage__card {
 [data-view-id=detail-panel] {
   background: color-mix(in srgb, var(--wb-surface) 88%, transparent) !important;
   backdrop-filter: blur(18px) saturate(1.08);
-}
-
-/* brand 文案（copy 为空时不显示） */
-#root::before {
-  position: fixed;
-  z-index: 20;
-  top: 60px;
-  left: max(300px, 22vw);
-  content: ${copy(theme.copy?.brand)};
-  color: var(--wb-accent);
-  font: 800 clamp(16px, 2vw, 30px)/1.2 ui-rounded, system-ui;
-  text-shadow: 0 2px 10px white;
-  pointer-events: none;
-}
-
-/* headline 文案 */
-#root::after {
-  position: fixed;
-  z-index: 20;
-  top: 104px;
-  left: max(300px, 22vw);
-  max-width: 42vw;
-  content: ${copy(theme.copy?.headline)};
-  color: var(--wb-text);
-  font: 750 clamp(18px, 2.7vw, 42px)/1.15 ui-rounded, system-ui;
-  text-shadow: 0 2px 12px white;
-  pointer-events: none;
 }
 `;
 }
