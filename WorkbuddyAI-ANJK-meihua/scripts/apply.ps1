@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  WorkBuddy-ANJK-meihua — Windows 国际版一键安装（CDP 注入）
+  WorkbuddyAI-ANJK-meihua — Windows 国际版一键安装（CDP 注入）
 .PARAMETER Theme
   主题 id，默认 starry-night（星空）
 .PARAMETER Port

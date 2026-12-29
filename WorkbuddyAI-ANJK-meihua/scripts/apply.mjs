@@ -1,4 +1,4 @@
-// WorkBuddy-ANJK-meihua — 国际版一键安装（CDP 注入，默认星空主题）
+// WorkbuddyAI-ANJK-meihua — WorkBuddy 国际版一键安装（CDP 注入，默认星空主题）
 // 用法：node scripts/apply.mjs [--theme starry-night] [--port 9223] [--exe PATH] [--watch 300]
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readdirSync, statSync } from "node:fs";

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "starry-night",
+  "name": "星空",
+  "hero": "hero.webp",
+  "colors": {
+    "accent": "#4da3ff",
+    "secondary": "#3ee0c0",
+    "surface": "#0a1630",
+    "text": "#dbe8ff"
+  },
+  "copy": null
+}

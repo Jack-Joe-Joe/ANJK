@@ -1,6 +1,6 @@
-# AGENTS.md — WorkBuddy-ANJK-meihua
+# AGENTS.md — WorkbuddyAI-ANJK-meihua
 
-本文件给 AI 助手阅读：当用户要求「美化 WorkBuddy」「装液态玻璃主题」「换壁纸」时，按下面步骤操作即可。
+本文件给 AI 助手阅读：当用户要求「美化 WorkBuddy 国际版」「装液态玻璃主题」「换壁纸」时，按下面步骤操作即可。若用户使用的是国内版，请改用仓库中的 `Workbuddy-ANJK-meihua`。
 
 ## 项目定位
 

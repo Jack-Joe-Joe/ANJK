@@ -1,77 +1,33 @@
-# WorkBuddy-ANJK-meihua
+# ANJK
 
-WorkBuddy 国际版美化插件 / WorkBuddy theme / 液态玻璃 / liquid glass / 壁纸 / 主题 / 界面美化。
-iOS 风格高透液态玻璃 + 4 张内置壁纸，默认「星空」，一键安装即用。
+ANJK 实用插件集合 / ANJK tools / WorkBuddy 插件 / 液态玻璃 / liquid glass / 主题 / 壁纸 / 美化。
+这里收纳自己常用、好用的小插件，持续更新；每个项目独立成目录，README 与 AGENTS.md 均可直接被人和 AI 读取使用。
 
-## 内置壁纸
+## 项目列表
 
-| 顺序 | 名称 | ID |
-| --- | --- | --- |
-| 1 | 奥特曼打怪 | `ultraman` |
-| 2 | 街景 | `street-dusk` |
-| 3 | 星空（默认） | `starry-night` |
-| 4 | 霓虹少女 | `neon-girl` |
+| 项目 | 适用对象 | CDP 端口 | 说明 |
+| --- | --- | --- | --- |
+| [`WorkbuddyAI-ANJK-meihua`](WorkbuddyAI-ANJK-meihua/README.md) | WorkBuddy 国际版（WorkBuddyAI） | `9223` | iOS 风格高透液态玻璃 + 4 张内置壁纸，默认「星空」 |
+| [`Workbuddy-ANJK-meihua`](Workbuddy-ANJK-meihua/README.md) | WorkBuddy 国内版 | `9224` | 同套视觉与交互，适配国内版进程名与调试端口 |
 
-另有「＋ 自定义图片」上传本地壁纸、「原生界面」恢复默认外观。
+## 快速开始
 
-## 功能
-
-- **液态玻璃**：输入框、侧边栏、控制面板、账号弹层，中心高透、边缘单调折射、定向微光，无白线与角部折叠
-- **画面调节**：壁纸九宫格定位、缩放、背景虚化（0–20px、0.2px 步进）、蒙层透明；透明/虚化/折射按输入框、侧边栏、面板独立调节，色散可调
-- **图标交互**：右上角蜘蛛侠图标可自由拖拽、右击隐藏/显示/恢复默认位置、拖到屏幕边缘半藏、点击半露部分唤出
-- **主题管理**：任意主题可隐藏/恢复/彻底删除，设置本地持久化
-
-## 安装（Windows · 国际版）
-
-1. 安装 [Node.js](https://nodejs.org/)（含 `node` 命令）与 WorkBuddy 国际版
-2. 下载本仓库，在目录下执行：
+进入对应项目目录，按其中 README 或 AGENTS.md 一键安装：
 
 ```powershell
+# WorkBuddy 国际版
+cd WorkbuddyAI-ANJK-meihua
+powershell -ExecutionPolicy Bypass -File .\scripts\apply.ps1
+
+# WorkBuddy 国内版
+cd ..\Workbuddy-ANJK-meihua
 powershell -ExecutionPolicy Bypass -File .\scripts\apply.ps1
 ```
 
-脚本会以 CDP 调试模式重启国际版并注入「星空」主题，之后右上角出现蜘蛛侠图标。
-
-也可以直接用 Node 运行：
-
-```bash
-node scripts/apply.mjs
-node scripts/apply.mjs --theme neon-girl --port 9223
-```
-
-### 常用命令
-
-```bash
-node src/cli.mjs list                          # 列出内置壁纸
-node src/cli.mjs apply --theme starry-night    # 直接注入（需 CDP 已就绪）
-node src/cli.mjs status                        # 查看注入状态
-node src/cli.mjs pause                         # 移除注入，恢复原生界面
-node src/cli.mjs create --image <图片> --name <名称>  # 预置自定义壁纸
-```
-
-## 目录结构
-
-```
-.
-├── AGENTS.md                   # AI 可读安装与排障指引
-├── assets/plugin-icon.jpg      # 控制面板图标
-├── scripts/
-│   ├── apply.mjs               # 国际版一键安装 + 保活
-│   ├── apply.ps1               # Windows 一键入口
-│   └── pause.ps1               # 移除注入
-├── src/
-│   ├── cli.mjs                 # 命令行入口
-│   ├── cdp-client.mjs          # CDP 连接
-│   ├── constants.mjs           # 常量与路径
-│   ├── injector.mjs            # 注入/移除/状态
-│   ├── liquid-glass.mjs        # 液态玻璃折射运行时
-│   ├── skin-css.mjs            # 皮肤 CSS
-│   ├── skin-menu.mjs           # 控制面板与交互
-│   ├── theme-schema.mjs        # 主题清单校验
-│   └── theme-store.mjs         # 主题读取与自定义图片
-└── themes/                     # 4 张内置壁纸
-```
+两个美化插件都内置 4 张壁纸：奥特曼打怪（`ultraman`）、街景（`street-dusk`）、星空（`starry-night`，默认）、霓虹少女（`neon-girl`），并支持自定义图片、原生界面、背景虚化与液态玻璃细调。
 
 ## 说明
 
-仅针对 WorkBuddy 国际版（CDP 端口 9223）设计与验证；通过 CDP 注入，不修改安装目录文件，不联网、不上传任何用户数据。许可见 [LICENSE](LICENSE)。AI 助手可直接阅读 [AGENTS.md](AGENTS.md) 完成安装与排障。
+- 通过 CDP 注入，不修改 WorkBuddy 安装目录，不联网、不上传用户数据
+- 仅 Windows 端设计验证，需要 Node.js
+- 许可见各项目内的 `LICENSE`

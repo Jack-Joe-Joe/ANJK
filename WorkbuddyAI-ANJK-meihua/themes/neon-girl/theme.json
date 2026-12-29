@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "neon-girl",
+  "name": "霓虹少女",
+  "hero": "hero.webp",
+  "colors": {
+    "accent": "#4fc3ff",
+    "secondary": "#ff8a5c",
+    "surface": "#0e1a2e",
+    "text": "#e6f1ff"
+  },
+  "copy": null
+}

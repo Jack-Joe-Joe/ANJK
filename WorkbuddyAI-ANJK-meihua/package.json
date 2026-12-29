@@ -1,11 +1,11 @@
 {
-  "name": "workbuddy-anjk-meihua",
+  "name": "workbuddyai-anjk-meihua",
   "version": "1.0.0",
-  "description": "WorkBuddy 国际版精简美化插件：iOS 液态玻璃与 4 张内置壁纸",
+  "description": "WorkBuddy 国际版（WorkBuddyAI）精简美化插件：iOS 液态玻璃与 4 张内置壁纸",
   "private": true,
   "type": "module",
   "bin": {
-    "workbuddy-anjk-meihua": "src/cli.mjs"
+    "workbuddyai-anjk-meihua": "src/cli.mjs"
   },
   "scripts": {
     "doctor": "node src/cli.mjs doctor",

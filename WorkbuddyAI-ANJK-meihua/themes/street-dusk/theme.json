@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "street-dusk",
+  "name": "街景",
+  "hero": "hero.webp",
+  "colors": {
+    "accent": "#ff9a4d",
+    "secondary": "#4aa8d8",
+    "surface": "#1b1d2b",
+    "text": "#f4e9d8"
+  },
+  "copy": null
+}
